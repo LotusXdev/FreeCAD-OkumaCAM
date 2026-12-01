@@ -23,10 +23,26 @@ from FreeCAD import Units
 import Path
 import PathScripts.PathUtils as PathUtils
 
-# Ensure OkumaOptimizer is importable from same directory
+# Ensure OkumaOptimizer is importable from same directory, parent directory, or Mod directory
 _current_dir = os.path.dirname(os.path.abspath(__file__))
-if _current_dir not in sys.path:
-    sys.path.insert(0, _current_dir)
+_parent_dir = os.path.dirname(_current_dir)
+for p in (_current_dir, _parent_dir):
+    if p and p not in sys.path:
+        sys.path.append(p)
+
+try:
+    _appdata = os.environ.get("APPDATA", "")
+    if _appdata:
+        for _extra in (
+            os.path.join(_appdata, "FreeCAD", "v1-1", "Mod", "OkumaCAM"),
+            os.path.join(_appdata, "FreeCAD", "v1-1", "Mod"),
+            os.path.join(_appdata, "FreeCAD", "Mod", "OkumaCAM"),
+            os.path.join(_appdata, "FreeCAD", "Mod"),
+        ):
+            if os.path.isdir(_extra) and _extra not in sys.path:
+                sys.path.append(_extra)
+except Exception:
+    pass
 
 from OkumaOptimizer import (
     AreaMachiningEngine,

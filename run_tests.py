@@ -88,6 +88,13 @@ def run_in_current_process(pattern: str = "test_*.py", verbose: bool = True) -> 
     except ImportError:
         pass
 
+    # Ensure local development copy is prioritized over any installed copy in AppData
+    sys.path[:] = [p for p in sys.path if "AppData" not in p or "OkumaCAM" not in p]
+    for d in (_pkg_dir, _root_dir):
+        if d in sys.path:
+            sys.path.remove(d)
+        sys.path.insert(0, d)
+
     print(f"--> Running tests in current Python process ({sys.executable})...")
     loader = unittest.defaultTestLoader
     suite = loader.discover(start_dir=_tests_dir, pattern=pattern, top_level_dir=_pkg_dir)

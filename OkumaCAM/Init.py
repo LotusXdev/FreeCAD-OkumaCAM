@@ -18,8 +18,10 @@ except NameError:
             _mod_dir = p
             break
 
-if _mod_dir not in sys.path:
-    sys.path.insert(0, _mod_dir)
+_parent_dir = os.path.dirname(_mod_dir)
+for p in (_parent_dir, _mod_dir):
+    if p and p not in sys.path:
+        sys.path.append(p)
 
 
 try:

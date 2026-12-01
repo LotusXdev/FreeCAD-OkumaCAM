@@ -107,6 +107,13 @@ Export roughing and finishing passes into separate programs:
 
 ## Installation
 
+### Automatic Installation (Recommended)
+From the repository root, run the installation script:
+```bash
+python install.py
+```
+This automatically deploys the workbench into your FreeCAD `Mod/OkumaCAM` directory (including versioned profiles such as `v1-1`) and copies `OkumaOSP_post.py` into your FreeCAD `Macro` folder so that it is instantly discovered by FreeCAD CAM.
+
 ### Manual Installation
 1. Locate your FreeCAD User `Mod` directory:
    - **Windows**: `%APPDATA%\FreeCAD\Mod\` (e.g. `C:\Users\<User>\AppData\Roaming\FreeCAD\Mod\`)
