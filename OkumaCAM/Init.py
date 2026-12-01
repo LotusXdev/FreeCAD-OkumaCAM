@@ -9,15 +9,49 @@ from __future__ import annotations
 import os
 import sys
 
-try:
-    _mod_dir = os.path.dirname(os.path.abspath(__file__))
-except NameError:
-    _mod_dir = os.path.abspath(".")
+
+def _get_mod_dir() -> str:
+    """Resolve OkumaCAM directory reliably across FreeCAD GUI/CLI and tests."""
+    for var in ("Dir", "InstallFile"):
+        val = globals().get(var) or locals().get(var)
+        if val:
+            cand = os.path.dirname(os.path.abspath(val)) if var == "InstallFile" else os.path.abspath(val)
+            if os.path.exists(os.path.join(cand, "OkumaOSP_post.py")):
+                return cand
+
+    if "__file__" in globals() and globals()["__file__"]:
+        cand = os.path.dirname(os.path.abspath(globals()["__file__"]))
+        if os.path.exists(os.path.join(cand, "OkumaOSP_post.py")):
+            return cand
+
+    if "OkumaCAM" in sys.modules:
+        mod = sys.modules["OkumaCAM"]
+        if hasattr(mod, "__file__") and mod.__file__:
+            cand = os.path.dirname(os.path.abspath(mod.__file__))
+            if os.path.exists(os.path.join(cand, "OkumaOSP_post.py")):
+                return cand
+
+    try:
+        import FreeCAD as App
+        for base in (
+            App.getUserAppDataDir(),
+            os.path.join(os.environ.get("APPDATA", ""), "FreeCAD", "v1-1"),
+            os.path.join(os.environ.get("APPDATA", ""), "FreeCAD"),
+        ):
+            cand = os.path.join(base, "Mod", "OkumaCAM")
+            if os.path.isdir(cand) and os.path.exists(os.path.join(cand, "OkumaOSP_post.py")):
+                return cand
+    except Exception:
+        pass
+
     for p in sys.path:
         if os.path.exists(os.path.join(p, "OkumaOSP_post.py")):
-            _mod_dir = p
-            break
+            return p
 
+    return os.path.abspath(".")
+
+
+_mod_dir = _get_mod_dir()
 _parent_dir = os.path.dirname(_mod_dir)
 for p in (_parent_dir, _mod_dir):
     if p and p not in sys.path:
@@ -32,4 +66,3 @@ try:
             App.__unit_test__ += ["TestOkumaCAMApp"]
 except Exception:
     pass
-

@@ -9,15 +9,49 @@ from __future__ import annotations
 import os
 import sys
 
-try:
-    _mod_dir = os.path.dirname(os.path.abspath(__file__))
-except NameError:
-    _mod_dir = os.path.abspath(".")
+
+def _get_mod_dir() -> str:
+    """Resolve OkumaCAM directory reliably across FreeCAD GUI/CLI and tests."""
+    for var in ("Dir", "InstallFile"):
+        val = globals().get(var) or locals().get(var)
+        if val:
+            cand = os.path.dirname(os.path.abspath(val)) if var == "InstallFile" else os.path.abspath(val)
+            if os.path.exists(os.path.join(cand, "OkumaOSP_post.py")):
+                return cand
+
+    if "__file__" in globals() and globals()["__file__"]:
+        cand = os.path.dirname(os.path.abspath(globals()["__file__"]))
+        if os.path.exists(os.path.join(cand, "OkumaOSP_post.py")):
+            return cand
+
+    if "OkumaCAM" in sys.modules:
+        mod = sys.modules["OkumaCAM"]
+        if hasattr(mod, "__file__") and mod.__file__:
+            cand = os.path.dirname(os.path.abspath(mod.__file__))
+            if os.path.exists(os.path.join(cand, "OkumaOSP_post.py")):
+                return cand
+
+    try:
+        import FreeCAD as App
+        for base in (
+            App.getUserAppDataDir(),
+            os.path.join(os.environ.get("APPDATA", ""), "FreeCAD", "v1-1"),
+            os.path.join(os.environ.get("APPDATA", ""), "FreeCAD"),
+        ):
+            cand = os.path.join(base, "Mod", "OkumaCAM")
+            if os.path.isdir(cand) and os.path.exists(os.path.join(cand, "OkumaOSP_post.py")):
+                return cand
+    except Exception:
+        pass
+
     for p in sys.path:
         if os.path.exists(os.path.join(p, "OkumaOSP_post.py")):
-            _mod_dir = p
-            break
+            return p
 
+    return os.path.abspath(".")
+
+
+_mod_dir = _get_mod_dir()
 _parent_dir = os.path.dirname(_mod_dir)
 for p in (_parent_dir, _mod_dir):
     if p and p not in sys.path:
@@ -43,7 +77,7 @@ class CommandExportOkumaOSP:
     """FreeCAD GUI Command to post-process active Job for Okuma OSP."""
 
     def GetResources(self) -> dict:
-        icon_path = os.path.join(_mod_dir, "Gui", "Resources", "okuma_cam.svg")
+        icon_path = os.path.join(_get_mod_dir(), "Gui", "Resources", "okuma_cam.svg")
         return {
             "Pixmap": icon_path if os.path.exists(icon_path) else "Path-PostProcess",
             "MenuText": "Export Okuma OSP G-Code...",
@@ -112,7 +146,7 @@ class CommandOkumaCAMPreferences:
     """FreeCAD GUI Command to open OkumaCAM settings dialog."""
 
     def GetResources(self) -> dict:
-        icon_path = os.path.join(_mod_dir, "Gui", "Resources", "okuma_cam.svg")
+        icon_path = os.path.join(_get_mod_dir(), "Gui", "Resources", "okuma_cam.svg")
         return {
             "Pixmap": icon_path if os.path.exists(icon_path) else "Path-Preferences",
             "MenuText": "Okuma OSP Settings...",
@@ -147,7 +181,7 @@ class CommandCreateContourPocket:
     """FreeCAD GUI Command to create an OkumaContourPocket operation."""
 
     def GetResources(self) -> dict:
-        icon_path = os.path.join(_mod_dir, "Gui", "Resources", "okuma_pocket.svg")
+        icon_path = os.path.join(_get_mod_dir(), "Gui", "Resources", "okuma_pocket.svg")
         return {
             "Pixmap": icon_path if os.path.exists(icon_path) else "Path-Pocket",
             "MenuText": "Contour Pocket (Okuma)...",
@@ -172,7 +206,7 @@ class CommandCreateContourSurfacing:
     """FreeCAD GUI Command to create an OkumaContourSurfacing operation."""
 
     def GetResources(self) -> dict:
-        icon_path = os.path.join(_mod_dir, "Gui", "Resources", "okuma_surface.svg")
+        icon_path = os.path.join(_get_mod_dir(), "Gui", "Resources", "okuma_surface.svg")
         return {
             "Pixmap": icon_path if os.path.exists(icon_path) else "Path-Face",
             "MenuText": "Contour Surfacing (Okuma)...",
@@ -199,10 +233,12 @@ if Gui and getattr(App, "GuiUp", 0) and hasattr(Gui, "Workbench"):
 
         MenuText = "OkumaCAM"
         ToolTip = "Okuma OSP CAM Optimization and Post-Processing Workbench"
-        icon_path = os.path.join(_mod_dir, "Gui", "Resources", "okuma_cam.svg")
-        Icon = icon_path if os.path.exists(icon_path) else ""
+        Icon = ""
 
         def Initialize(self) -> None:
+            icon_path = os.path.join(_get_mod_dir(), "Gui", "Resources", "okuma_cam.svg")
+            if os.path.exists(icon_path):
+                self.__class__.Icon = icon_path
             commands = [
                 "OkumaCAM_ContourPocket",
                 "OkumaCAM_ContourSurfacing",
@@ -223,4 +259,7 @@ if Gui and getattr(App, "GuiUp", 0) and hasattr(Gui, "Workbench"):
         Gui.addCommand("OkumaCAM_Preferences", CommandOkumaCAMPreferences())
     if hasattr(Gui, "addWorkbench"):
         Gui.addWorkbench(OkumaCAMWorkbench())
-
+    if hasattr(Gui, "addIconPath"):
+        res_dir = os.path.join(_get_mod_dir(), "Gui", "Resources")
+        if os.path.isdir(res_dir):
+            Gui.addIconPath(res_dir)
