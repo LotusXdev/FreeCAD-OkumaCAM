@@ -7,9 +7,12 @@ from typing import Any, Optional
 try:
     from PySide6 import QtCore, QtGui, QtWidgets
 except ImportError:
-    QtWidgets = None
-    QtCore = None
-    QtGui = None
+    try:
+        from PySide2 import QtCore, QtGui, QtWidgets
+    except ImportError:
+        QtWidgets = None
+        QtCore = None
+        QtGui = None
 
 try:
     import FreeCAD as App

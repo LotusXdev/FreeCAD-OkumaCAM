@@ -18,10 +18,13 @@ except ImportError:
 try:
     from PySide6 import QtCore, QtGui, QtWidgets
 except ImportError:
-    # Allow headless fallback for testing or documentation
-    QtWidgets = None
-    QtCore = None
-    QtGui = None
+    try:
+        from PySide2 import QtCore, QtGui, QtWidgets
+    except ImportError:
+        # Allow headless fallback for testing or documentation
+        QtWidgets = None
+        QtCore = None
+        QtGui = None
 
 
 class OkumaCAMPreferencesPage:
@@ -31,7 +34,7 @@ class OkumaCAMPreferencesPage:
 
     def __init__(self, parent: Optional[Any] = None) -> None:
         if QtWidgets is None:
-            raise RuntimeError("PySide6 is required to instantiate OkumaCAMPreferencesPage")
+            raise RuntimeError("PySide6 or PySide2 is required to instantiate OkumaCAMPreferencesPage")
 
         self.form = QtWidgets.QWidget(parent)
         self.form.setWindowTitle("Okuma OSP Settings")

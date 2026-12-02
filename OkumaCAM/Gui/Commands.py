@@ -20,9 +20,12 @@ except ImportError:
 try:
     from PySide6 import QtCore, QtGui, QtWidgets
 except ImportError:
-    QtWidgets = None
-    QtCore = None
-    QtGui = None
+    try:
+        from PySide2 import QtCore, QtGui, QtWidgets
+    except ImportError:
+        QtWidgets = None
+        QtCore = None
+        QtGui = None
 
 
 def get_mod_dir() -> str:
