@@ -74,3 +74,6 @@ if _commands.OkumaCAMWorkbench is not None:
 # Register commands and workbench with FreeCADGui
 if Gui and getattr(App, "GuiUp", 0):
     _commands.register(Gui, _dir)
+else:
+    # Ensure CAM UI patches apply even in hybrid or deferred GUI initialization
+    _commands.patch_freecad_cam_combobox()

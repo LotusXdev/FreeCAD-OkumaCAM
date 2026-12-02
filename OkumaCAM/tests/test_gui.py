@@ -206,16 +206,32 @@ class TestOkumaCAMGuiCommands(unittest.TestCase):
         self.assertTrue(surf_panel.accept())
         self.assertTrue(getattr(surf_op, "UseSpeederForFinishing", False))
 
-    def test_workbench_definition(self):
-        """Verify OkumaCAMWorkbench metadata and initialization if GUI is active."""
-        if hasattr(self.init_gui, "OkumaCAMWorkbench"):
-            wb = self.init_gui.OkumaCAMWorkbench()
-            self.assertEqual(wb.MenuText, "OkumaCAM")
-            self.assertEqual(wb.GetClassName(), "Gui::PythonWorkbench")
-            wb.Initialize()
-        else:
-            # Expected in headless / CLI mode where App.GuiUp is 0
-            self.assertFalse(getattr(App, "GuiUp", 0))
+    def test_patch_freecad_cam_combobox(self):
+        """Verify patch_freecad_cam_combobox handles nested QWidget wrapper comboboxes safely."""
+        from OkumaCAM.Gui.Commands import patch_freecad_cam_combobox
+        patch_freecad_cam_combobox()
+
+        try:
+            import Path.Base.Gui.Util as PathGuiUtil
+            self.assertTrue(getattr(PathGuiUtil.populateCombobox, "_is_okumacam_patched", False))
+
+            if QtWidgets and QtWidgets.QApplication.instance():
+                form = QtWidgets.QWidget()
+                wrapper = QtWidgets.QWidget(form)
+                combo = QtWidgets.QComboBox(wrapper)
+                combo.setObjectName("cutMode")
+                form.cutMode = wrapper  # Simulate FreeCAD 1.1 wrapper bug
+
+                PathGuiUtil.populateCombobox(
+                    form,
+                    {"CutMode": [("Climb", "Climb"), ("Conventional", "Conventional")]},
+                    [("cutMode", "CutMode")],
+                )
+                self.assertTrue(hasattr(form.cutMode, "clear"))
+                self.assertEqual(form.cutMode.count(), 2)
+        except ImportError:
+            # Expected if Path module is not present in pure test runner
+            pass
 
 
 

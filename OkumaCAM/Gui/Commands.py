@@ -223,10 +223,58 @@ else:
     OkumaCAMWorkbench = None
 
 
+def patch_freecad_cam_combobox() -> None:
+    """Fix FreeCAD 1.1 CAM Pocket/PocketShape TaskPanel AttributeError bug.
+
+    In FreeCAD 1.1, PathGuiUtil.populateCombobox expects getattr(form, cb) to be a QComboBox,
+    but in PageOpPocketFullEdit.ui, form attributes can resolve to QWidget container wrappers,
+    causing: AttributeError: 'PySide6.QtWidgets.QWidget' object has no attribute 'clear'.
+    This patch safely unwraps the inner QComboBox and restores proper widget references.
+    """
+    try:
+        import Path.Base.Gui.Util as PathGuiUtil
+        _orig_populate = getattr(PathGuiUtil, "populateCombobox", None)
+        if _orig_populate and not getattr(_orig_populate, "_is_okumacam_patched", False):
+            def _safe_populateCombobox(form: Any, enumTups: Any, comboBoxesPropertyMap: Any) -> None:
+                for cb, prop in comboBoxesPropertyMap:
+                    box = getattr(form, cb, None)
+                    if box is not None and not hasattr(box, "clear"):
+                        try:
+                            from PySide6 import QtWidgets
+                        except ImportError:
+                            try:
+                                from PySide2 import QtWidgets
+                            except ImportError:
+                                QtWidgets = None
+                        if QtWidgets is not None:
+                            combo = getattr(form, "findChild", lambda *args: None)(QtWidgets.QComboBox, cb)
+                            if combo is not None:
+                                box = combo
+                                setattr(form, cb, combo)
+                            elif hasattr(box, "findChild"):
+                                combo = box.findChild(QtWidgets.QComboBox)
+                                if combo is not None:
+                                    box = combo
+                                    setattr(form, cb, combo)
+                    if box is not None and hasattr(box, "clear"):
+                        box.clear()
+                        items = enumTups.get(prop, []) if hasattr(enumTups, "get") else enumTups[prop]
+                        for text, data in items:
+                            box.addItem(text, data)
+
+            _safe_populateCombobox._is_okumacam_patched = True
+            PathGuiUtil.populateCombobox = _safe_populateCombobox
+    except Exception:
+        pass
+
+
 def register(gui_module: Any, mod_dir: Optional[str] = None) -> None:
     """Register commands and workbench into FreeCADGui."""
     if not gui_module:
         return
+
+    # Apply compatibility patches for FreeCAD CAM UI
+    patch_freecad_cam_combobox()
 
     # Add icon path
     if hasattr(gui_module, "addIconPath"):
