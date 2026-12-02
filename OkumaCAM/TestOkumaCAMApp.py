@@ -28,6 +28,7 @@ from tests.test_contour_pocket import TestContourPocket
 from tests.test_contour_surfacing import TestContourSurfacing
 from tests.test_electric_speeder import TestElectricSpeeder
 from tests.test_separate_rough_finish import TestSeparateRoughFinish
+from tests.test_post_configuration import TestPostConfiguration
 
 try:
     from tests.test_gui import TestOkumaCAMGuiCommands
@@ -48,6 +49,7 @@ __all__ = [
     "TestContourSurfacing",
     "TestElectricSpeeder",
     "TestSeparateRoughFinish",
+    "TestPostConfiguration",
 ]
 if TestOkumaCAMGuiCommands is not None:
     __all__.append("TestOkumaCAMGuiCommands")

@@ -223,6 +223,57 @@ class TestElectricSpeeder(unittest.TestCase):
         self.assertIn("M00", content)
         self.assertIn("M02", content)
 
+    def test_verification_rejects_compressed_forbidden_blocks(self):
+        """Verify safety checks also cover whitespace-compressed G-code blocks."""
+        forbidden_blocks = (
+            "N100M03",
+            "M4",
+            "S24000",
+            "T2M6",
+            "G111T2",
+            "G95F.1",
+        )
+        for forbidden in forbidden_blocks:
+            with self.subTest(forbidden=forbidden):
+                gcode = ["M00", "M19", "M00", "M130", forbidden]
+                with self.assertRaises(SpeederPostError):
+                    verify_no_spindle_movement_after_speeder_load(gcode)
+
+    def test_verification_ignores_comments_and_allows_zero_rpm(self):
+        """Verify comment text is not executed and a zero spindle command is safe."""
+        gcode = [
+            "M00",
+            "M19",
+            "M00",
+            "M130",
+            "(M03 S1000 M06 G111 G95)",
+            "G1X10.F100. ; M04 S2000",
+            "S0",
+            "M5",
+        ]
+        self.assertTrue(verify_no_spindle_movement_after_speeder_load(gcode))
+
+    def test_verification_only_applies_after_load_stop(self):
+        """Verify normal spindle setup before the load stop remains permitted."""
+        gcode = [
+            "S5000M3",
+            "T1M6",
+            "G95F.1",
+            "M00",
+            "M19",
+            "M00",
+            "M130",
+            "G94",
+        ]
+        self.assertTrue(verify_no_spindle_movement_after_speeder_load(gcode))
+
+    def test_verification_single_m00_rejects_compressed_spindle_start(self):
+        """Verify single-stop mode starts enforcement at the first M00."""
+        gcode = ["M00", "M19", "M130", "S1000M3"]
+        with self.assertRaises(SpeederPostError) as ctx:
+            verify_no_spindle_movement_after_speeder_load(gcode, dual_m00=False)
+        self.assertIn("Line 4", str(ctx.exception))
+
 
 if __name__ == "__main__":
     unittest.main()

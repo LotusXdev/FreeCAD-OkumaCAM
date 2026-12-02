@@ -56,6 +56,51 @@ class TestModalTracker(unittest.TestCase):
         block2 = opt.optimize_block("G1", {"X": 30.0, "Y": 20.0, "Z": -1.0}, feedrate=1200.0)
         self.assertEqual(block2, "X30.")
 
+    def test_force_motion_and_coordinate_tolerance(self):
+        """Verify forced motion and the positional suppression threshold."""
+        self.modal.filter_command("G1", {"X": 10.0})
+        motion, axes, _, _ = self.modal.filter_command(
+            "G01", {"X": 10.00005}, force_motion=True
+        )
+        self.assertEqual(motion, "G1")
+        self.assertEqual(axes, {})
+
+        _, axes, _, _ = self.modal.filter_command("G1", {"X": 10.0002})
+        self.assertEqual(axes, {"X": 10.0002})
+
+    def test_spindle_suppression(self):
+        """Verify unchanged and non-positive spindle speeds are not re-emitted."""
+        _, _, _, first = self.modal.filter_command("G1", {}, spindle=3000.0)
+        _, _, _, repeated = self.modal.filter_command("G1", {}, spindle=3000.0)
+        _, _, _, stopped = self.modal.filter_command("G1", {}, spindle=0.0)
+        self.assertEqual(first, 3000.0)
+        self.assertIsNone(repeated)
+        self.assertIsNone(stopped)
+
+    def test_reset_restores_initial_state(self):
+        """Verify reset clears coordinates, motion, feed, and spindle state."""
+        self.modal.filter_command(
+            "G1", {"X": 10.0}, feedrate=500.0, spindle=3000.0
+        )
+        self.modal.reset()
+        motion, axes, feed, spindle = self.modal.filter_command(
+            "G1", {"X": 10.0}, feedrate=500.0, spindle=3000.0
+        )
+        self.assertEqual(motion, "G1")
+        self.assertEqual(axes, {"X": 10.0})
+        self.assertEqual(feed, 500.0)
+        self.assertEqual(spindle, 3000.0)
+        self.assertEqual(self.modal.plane, "G17")
+        self.assertEqual(self.modal.distance_mode, "G90")
+
+    def test_optimizer_with_modal_disabled_repeats_full_blocks(self):
+        """Verify disabling modal suppression preserves repeated commands and values."""
+        opt = OkumaOptimizer(strip_whitespace=False, enable_modal=False)
+        first = opt.optimize_block("G01", {"X": 10.0}, feedrate=100.0)
+        second = opt.optimize_block("G01", {"X": 10.0}, feedrate=100.0)
+        self.assertEqual(first, "G1 X10. F100.")
+        self.assertEqual(second, first)
+
 
 if __name__ == "__main__":
     unittest.main()

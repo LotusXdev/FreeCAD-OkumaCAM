@@ -23,7 +23,8 @@ for d in (_root_dir, _pkg_dir):
 # Attempt to load real FreeCAD if on Python 3.11 and FreeCAD is installed
 # ---------------------------------------------------------------------------
 _has_real_freecad = False
-if "FreeCAD" not in sys.modules:
+_force_mock_freecad = os.environ.get("OKUMACAM_FORCE_MOCK_FREECAD") == "1"
+if not _force_mock_freecad and "FreeCAD" not in sys.modules:
     # Check known FreeCAD 1.1 / 1.0 installation paths on Windows
     possible_paths = [
         r"C:\Program Files\FreeCAD 1.1\bin",

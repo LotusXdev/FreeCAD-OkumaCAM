@@ -40,7 +40,10 @@ class GCodeCompressor:
     """
 
     # Matches addresses with values, e.g. G01, X-0.500, FA=1200.0, etc.
-    RE_TOKEN = re.compile(r"([A-Za-z]+(?:=)?)\s*([+-]?[0-9]*\.?[0-9]+(?:[eE][+-]?[0-9]+)?)")
+    RE_TOKEN = re.compile(
+        r"([A-Za-z]+(?:=)?)\s*"
+        r"([+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?)"
+    )
 
     @staticmethod
     def abbreviate_code(code_str: str) -> str:
@@ -171,22 +174,30 @@ class GCodeCompressor:
             # Macro / cycle line: preserve required keyword spacing
             tokens.append(cls._format_macro_line(code_part, precision))
         else:
-            # Standard G-code line
+            # Standard G-code line. Normalize whitespace within address words,
+            # then support multiple words in an already-compressed token.
+            code_part = re.sub(
+                r"([A-Za-z]+(?:=)?)\s+"
+                r"([+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?)",
+                r"\1\2",
+                code_part,
+            )
             parts = code_part.split()
             for p in parts:
-                match = cls.RE_TOKEN.match(p)
-                if match:
-                    addr, num_str = match.groups()
-                    addr_upper = addr.upper()
-                    if addr_upper in ("G", "M", "T", "H", "D") and not addr.endswith("="):
-                        tokens.append(cls.abbreviate_code(f"{addr_upper}{num_str}"))
-                    elif addr_upper == "N":
-                        # Block number
-                        tokens.append(f"N{int(float(num_str))}")
-                    else:
-                        num_val = float(num_str)
-                        formatted_val = cls.format_number(num_val, precision=precision)
-                        tokens.append(f"{addr}{formatted_val}")
+                matches = list(cls.RE_TOKEN.finditer(p))
+                if matches and sum(len(m.group(0)) for m in matches) == len(p):
+                    for match in matches:
+                        addr, num_str = match.groups()
+                        addr_upper = addr.upper()
+                        if addr_upper in ("G", "M", "T", "H", "D") and not addr.endswith("="):
+                            tokens.append(cls.abbreviate_code(f"{addr_upper}{num_str}"))
+                        elif addr_upper == "N":
+                            # Block number
+                            tokens.append(f"N{int(float(num_str))}")
+                        else:
+                            num_val = float(num_str)
+                            formatted_val = cls.format_number(num_val, precision=precision)
+                            tokens.append(f"{addr}{formatted_val}")
                 else:
                     tokens.append(p)
 

@@ -141,6 +141,49 @@ class TestInscribedVolume(unittest.TestCase):
         self.assertIn("F", g1_moves[0][1])
         self.assertEqual(g1_moves[0][1]["F"], 300.0)
 
+    def test_degenerate_boundaries_return_empty_results(self):
+        """Verify empty, point, line, and collinear boundaries are handled safely."""
+        boundaries = (
+            [],
+            [(0.0, 0.0)],
+            [(0.0, 0.0), (10.0, 0.0)],
+            [(0.0, 0.0), (5.0, 0.0), (10.0, 0.0)],
+        )
+        for boundary in boundaries:
+            with self.subTest(boundary=boundary):
+                rectangle = InscribedVolumeAnalyzer.find_maximum_inscribed_rectangle(boundary)
+                circle = InscribedVolumeAnalyzer.find_largest_inscribed_circle(boundary)
+                result = InscribedVolumeAnalyzer.analyze_pocket(boundary, tool_diameter=10.0)
+                self.assertEqual(rectangle.area, 0.0)
+                self.assertEqual(circle.area, 0.0)
+                self.assertEqual(result.strategy, "NONE")
+                self.assertEqual(result.total_area, 0.0)
+                self.assertEqual(result.coverage_ratio, 0.0)
+
+    def test_distance_to_zero_length_segment(self):
+        """Verify a repeated polygon vertex is treated as a point."""
+        distance = InscribedVolumeAnalyzer.distance_to_segment(
+            3.0, 4.0, 0.0, 0.0, 0.0, 0.0
+        )
+        self.assertEqual(distance, 5.0)
+
+    def test_hole_area_is_subtracted_from_pocket_area(self):
+        """Verify pocket coverage uses material area rather than outer area alone."""
+        outer = [(0.0, 0.0), (100.0, 0.0), (100.0, 100.0), (0.0, 100.0)]
+        hole = [(10.0, 10.0), (90.0, 10.0), (90.0, 90.0), (10.0, 90.0)]
+        result = InscribedVolumeAnalyzer.analyze_pocket(
+            outer, holes=[hole], tool_diameter=10.0
+        )
+        self.assertAlmostEqual(result.total_area, 3600.0)
+        self.assertEqual(result.strategy, "NONE")
+
+    def test_invalid_residual_polygons_are_ignored(self):
+        """Verify incomplete residual polygons do not produce motion commands."""
+        commands = InscribedVolumeAnalyzer.generate_residual_clearing_commands(
+            residual_polygons=[[], [(0.0, 0.0)], [(0.0, 0.0), (10.0, 0.0)]]
+        )
+        self.assertEqual(commands, [])
+
 
 if __name__ == "__main__":
     unittest.main()

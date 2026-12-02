@@ -2,7 +2,7 @@
 
 [![License: LGPL v2.1](https://img.shields.io/badge/License-LGPL_v2.1-blue.svg)](LICENSE)
 [![FreeCAD](https://img.shields.io/badge/FreeCAD-v1.0%20%7C%20v1.1-orange.svg)](https://www.freecad.org/)
-[![Tests](https://img.shields.io/badge/Tests-93%2F93%20Passing-brightgreen.svg)](run_tests.py)
+[![Tests](https://img.shields.io/badge/Tests-114%2F114%20Passing-brightgreen.svg)](run_tests.py)
 [![Okuma OSP](https://img.shields.io/badge/Okuma-OSP7000%20%7C%20OSP--P%20Series-red.svg)](https://www.okuma.com/)
 
 **OkumaCAM** is a high-performance, size-optimized CAM workbench extension and post-processor for **FreeCAD**, engineered specifically for **Okuma CNC Machining Centers** running OSP controllers (OSP7000, OSP-E100, OSP-P200, OSP-P300, and OSP-P500).
@@ -190,9 +190,12 @@ python -m OkumaCAM.OkumaOSP_post --separate-rough-finish --speeder --speeder-sco
 
 ## Testing & Quality Assurance
 
-OkumaCAM includes a comprehensive automated test suite with **93 tests across 13 test suites**, achieving a **100% pass rate** across all environments:
+OkumaCAM includes a comprehensive automated test suite with **114 tests across 14 test suites**, achieving a **100% pass rate** across all environments:
 
 ```bash
+# Install standard-Python test dependencies
+python -m pip install -r requirements-dev.txt
+
 # Run via pytest (Anaconda, standard Python, CI)
 python -m pytest
 
@@ -203,10 +206,12 @@ python run_tests.py
 FreeCADCmd -c -M "OkumaCAM" -t TestOkumaCAMApp
 ```
 
+GitHub Actions runs both pytest and `unittest` discovery on Ubuntu using the lightweight FreeCAD shims and headless Qt. To exercise those shims locally even when FreeCAD is installed, set `OKUMACAM_FORCE_MOCK_FREECAD=1` before starting the test interpreter.
+
 ### Verified Test Suites
-- `test_electric_speeder.py`: 11 tests verifying dual `M00`, `M19`, `M130`, `G94`, cleanup, and zero-spindle-movement safety assertions.
+- `test_electric_speeder.py`: 15 tests verifying dual `M00`, `M19`, `M130`, `G94`, cleanup, and zero-spindle-movement safety assertions on spaced and compressed blocks.
 - `test_separate_rough_finish.py`: 9 tests verifying multi-program rough/finish generation, subprogram partitioning, and cycle separation.
-- `test_inscribed_volume.py`: 9 tests verifying MIR raster stack search, LIC quadtree search, and residual margin clearing.
+- `test_inscribed_volume.py`: 13 tests verifying MIR raster stack search, LIC quadtree search, residual margin clearing, and degenerate geometry handling.
 - `test_contour_pocket.py`: 4 integration tests for contour pocketing and hybrid core clearing.
 - `test_contour_surfacing.py`: 3 integration tests for planar facing and dual-tool surfacing.
 - `test_area_machining.py`: Canned cycle parameter validation (`PMILR`, `FMILR`, `RMILI`).
@@ -217,6 +222,7 @@ FreeCADCmd -c -M "OkumaCAM" -t TestOkumaCAMApp
 - `test_modal.py`: Modal tracker state transitions.
 - `test_gui.py`: PySide6 Preferences and Operation TaskPanels.
 - `test_post_integration.py`: End-to-end FreeCAD CAM job export.
+- `test_post_configuration.py`: Argument precedence, export state isolation, and feedrate conversion fallback.
 
 ---
 

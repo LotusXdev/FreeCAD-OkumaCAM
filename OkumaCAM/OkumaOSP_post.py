@@ -15,6 +15,7 @@ import datetime
 import json
 import math
 import os
+import re
 import sys
 from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 
@@ -419,48 +420,62 @@ def process_speeder_cleanup(retract_z: float = 200.0, precision: int = 4) -> Lis
 def verify_no_spindle_movement_after_speeder_load(gcode_blocks: Sequence[str], dual_m00: bool = True) -> bool:
     """Verifies that no main spindle movement (M03, M04, S-codes, M06, G111, G95)
     occurs after the speeder load point (second M00, or first M00 if single M00).
+
+    Address words are parsed individually so compressed blocks such as ``T2M6``
+    receive the same checks as their whitespace-delimited equivalents.
     """
     speeder_loaded = False
     m00_count = 0
+    address_word_re = re.compile(
+        r"([A-Z])\s*=?\s*([+-]?(?:\d+(?:\.\d*)?|\.\d+))"
+    )
 
     for line_num, block in enumerate(gcode_blocks, start=1):
-        clean_block = block.split('(')[0].strip().upper()  # Ignore comments
-        tokens = clean_block.split()
+        # Ignore parenthetical and semicolon comments, including code after a
+        # parenthetical comment on the same block.
+        without_parenthetical = re.sub(r"\([^)]*(?:\)|$)", " ", block)
+        clean_block = without_parenthetical.split(";", 1)[0].strip().upper()
+        words = [
+            (match.group(1), float(match.group(2)))
+            for match in address_word_re.finditer(clean_block)
+        ]
+        m_codes = {
+            int(value) for letter, value in words
+            if letter == "M" and value.is_integer()
+        }
+        g_codes = {
+            int(value) for letter, value in words
+            if letter == "G" and value.is_integer()
+        }
 
-        # Track M00 occurrences in setup header
-        if "M00" in tokens or "M0" in tokens:
+        # Track M00 occurrences in setup header. Do not skip the rest of the
+        # load block: a spindle command combined with M00 is still unsafe.
+        if 0 in m_codes:
             m00_count += 1
-            if dual_m00 and m00_count >= 2:
+            if (dual_m00 and m00_count >= 2) or (not dual_m00 and m00_count >= 1):
                 speeder_loaded = True
-                continue
-            elif not dual_m00 and m00_count >= 1:
-                speeder_loaded = True
-                continue
 
         if speeder_loaded:
             # Check for M03 / M04
-            if any(m in tokens for m in ["M03", "M3", "M04", "M4"]):
+            if m_codes.intersection({3, 4}):
                 raise SpeederPostError(
                     f"CRITICAL SAFETY ERROR Line {line_num}: "
                     f"Spindle start command detected after speeder load! Block: '{block}'"
                 )
             # Check for S-codes (spindle RPM > 0)
-            for token in tokens:
-                if token.startswith('S') and len(token) > 1:
-                    s_val_str = token[1:].lstrip('=').split('.')[0]
-                    if s_val_str.isdigit() and int(s_val_str) > 0:
-                        raise SpeederPostError(
-                            f"CRITICAL SAFETY ERROR Line {line_num}: "
-                            f"Spindle speed S > 0 detected after speeder load! Block: '{block}'"
-                        )
+            if any(letter == "S" and value > 0 for letter, value in words):
+                raise SpeederPostError(
+                    f"CRITICAL SAFETY ERROR Line {line_num}: "
+                    f"Spindle speed S > 0 detected after speeder load! Block: '{block}'"
+                )
             # Check for Tool Change M06 / G111
-            if any(m in tokens for m in ["M06", "M6", "G111"]):
+            if 6 in m_codes or 111 in g_codes:
                 raise SpeederPostError(
                     f"CRITICAL SAFETY ERROR Line {line_num}: "
                     f"Automatic tool change detected during speeder operation! Block: '{block}'"
                 )
             # Check for G95 (Feed per Rev forbidden with stationary spindle)
-            if "G95" in tokens:
+            if 95 in g_codes:
                 raise SpeederPostError(
                     f"CRITICAL SAFETY ERROR Line {line_num}: "
                     f"Feed-per-revolution G95 detected during speeder operation! Must use G94. Block: '{block}'"

@@ -112,6 +112,43 @@ class TestGCodeCompressor(unittest.TestCase):
         self.assertEqual(GCodeCompressor.format_number(10.0, keep_decimal_point=False), "10")
         self.assertEqual(GCodeCompressor.format_number(0.0, keep_decimal_point=False), "0")
 
+    def test_negative_zero_and_scientific_notation(self):
+        """Verify rounded negative zero is normalized and exponents are accepted."""
+        self.assertEqual(GCodeCompressor.format_number(-0.00001, precision=4), "0.")
+        line = "G01 X1e-3 Y-2.5E+2"
+        self.assertEqual(GCodeCompressor.compress_line(line), "G1X.001Y-250.")
+
+    def test_whitespace_between_address_and_value(self):
+        """Verify optional whitespace within an address word does not bypass formatting."""
+        line = "G01 X 0.5000 Y -0.2500 F 1200.0"
+        self.assertEqual(GCodeCompressor.compress_line(line), "G1X.5Y-.25F1200.")
+
+    def test_compression_is_idempotent(self):
+        """Verify already-compressed blocks retain every address word when reprocessed."""
+        line = "G01 X0.5000 Y-0.7500 Z10.0000 F1200.0"
+        once = GCodeCompressor.compress_line(line)
+        twice = GCodeCompressor.compress_line(once)
+        self.assertEqual(twice, once)
+        self.assertEqual(
+            GCodeCompressor.compress_line("G01X10.Y20."),
+            "G1X10.Y20.",
+        )
+
+    def test_comment_only_and_semicolon_comments(self):
+        """Verify comment handling does not emit code or lose comment text."""
+        self.assertEqual(
+            GCodeCompressor.compress_line("(M03 S1000)", strip_comments=True),
+            "",
+        )
+        self.assertEqual(
+            GCodeCompressor.compress_line("G01 X1.0 ; M03 S1000", strip_whitespace=False),
+            "G1 X1. ; M03 S1000",
+        )
+        self.assertEqual(
+            GCodeCompressor.compress_line("G01 X1.0 ; M03 S1000", strip_comments=True),
+            "G1X1.",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
