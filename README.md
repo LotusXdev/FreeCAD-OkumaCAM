@@ -5,7 +5,7 @@
 [![Tests](https://img.shields.io/badge/Tests-114%2F114%20Passing-brightgreen.svg)](run_tests.py)
 [![Okuma OSP](https://img.shields.io/badge/Okuma-OSP7000%20%7C%20OSP--P%20Series-red.svg)](https://www.okuma.com/)
 
-**OkumaCAM** is a high-performance, size-optimized CAM workbench extension and post-processor for **FreeCAD**, engineered specifically for **Okuma CNC Machining Centers** running OSP controllers (OSP7000, OSP-E100, OSP-P200, OSP-P300, and OSP-P500).
+**OkumaCAM** will eventually provide a high-performance, size-optimized CAM workbench extension and post-processor for **FreeCAD**, engineered specifically for **Okuma CNC Machining Centers** running OSP controllers (OSP7000, OSP-E100, OSP-P200, OSP-P300, and OSP-P500). It is presently non-functional
 
 ---
 
